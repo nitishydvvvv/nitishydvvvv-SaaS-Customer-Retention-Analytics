@@ -1,0 +1,264 @@
+-- Creating Analytics Table
+
+CREATE TABLE analytics_table (
+    account_id TEXT,
+    industry TEXT,
+    country TEXT,
+    seats TEXT,
+    is_trial TEXT,
+    churn_flag TEXT,
+    total_feature_usage TEXT,
+    avg_usage_duration TEXT,
+    total_errors TEXT,
+    beta_feature_usage TEXT,
+    total_tickets TEXT,
+    avg_resolution_time TEXT,
+    avg_first_response TEXT,
+    avg_satisfaction TEXT,
+    escalation_count TEXT,
+    total_mrr TEXT,
+    total_arr TEXT,
+    plan_type TEXT,
+    billing_frequency TEXT,
+    auto_renew TEXT
+);
+
+SELECT * FROM analytics_table;
+
+
+-- Checking Industries
+
+SELECT DISTINCT industry
+FROM analytics_table;
+
+
+-- Which Industries Generate the Highest Revenue?
+
+SELECT 
+    industry,
+    SUM(CAST(total_arr AS DECIMAL(18,2))) AS total_revenue
+FROM analytics_table
+GROUP BY industry
+ORDER BY total_revenue DESC;
+
+
+-- Which Subscription Plans Perform Best?
+
+SELECT 
+    plan_type,
+    COUNT(*) AS total_customers,
+    SUM(CAST(total_arr AS DECIMAL(18,2))) AS total_revenue
+FROM analytics_table
+GROUP BY plan_type
+ORDER BY total_revenue DESC;
+
+
+-- Churn Rate by Subscription Plan
+
+SELECT 
+    plan_type,
+    ROUND(
+        AVG(
+            CASE 
+                WHEN churn_flag = 'True' THEN 1
+                WHEN churn_flag = 'False' THEN 0
+            END
+        ) * 100, 2
+    ) AS churn_rate
+FROM analytics_table
+GROUP BY plan_type
+ORDER BY churn_rate DESC;
+
+
+-- How Customer Support Impacts Retention?
+
+SELECT 
+    churn_flag,
+    AVG(CAST(avg_satisfaction AS DECIMAL(10,2))) AS avg_satisfaction,
+    AVG(CAST(total_tickets AS UNSIGNED)) AS avg_support_tickets
+FROM analytics_table
+GROUP BY churn_flag;
+
+
+-- Customer Segmentation by Company Size
+
+SELECT 
+    seats,
+    COUNT(*) AS total_customers,
+    SUM(CAST(total_arr AS DECIMAL(18,2))) AS revenue
+FROM analytics_table
+GROUP BY seats
+ORDER BY revenue DESC;
+
+
+-- Advanced SaaS Analysis
+-- Top 10 High Value Customers
+
+SELECT 
+    account_id,
+    industry,
+    CAST(total_arr AS DECIMAL(18,2)) AS annual_revenue
+FROM analytics_table
+ORDER BY annual_revenue DESC
+LIMIT 10;
+
+
+-- Average Annual Customer Value by Industry
+-- ARR-based estimate, not actual Customer Lifetime Value
+
+SELECT 
+    industry,
+    ROUND(
+        AVG(CAST(total_arr AS DECIMAL(18,2))), 2
+    ) AS avg_customer_value
+FROM analytics_table
+GROUP BY industry
+ORDER BY avg_customer_value DESC;
+
+
+-- Creating Numeric Column to Convert Churn Flag
+
+ALTER TABLE analytics_table
+ADD COLUMN churn_numeric INT;
+
+
+-- Temporarily Disabling Safe Update Mode
+
+SET SQL_SAFE_UPDATES = 0;
+
+UPDATE analytics_table
+SET churn_numeric =
+    CASE
+        WHEN churn_flag = 'True' THEN 1
+        WHEN churn_flag = 'False' THEN 0
+        ELSE NULL
+    END;
+
+SET SQL_SAFE_UPDATES = 1;
+
+
+-- Calculating Churn Rate by Industry
+
+SELECT 
+    industry,
+    ROUND(AVG(churn_numeric) * 100, 2) AS churn_rate
+FROM analytics_table
+GROUP BY industry
+ORDER BY churn_rate DESC;
+
+
+-- Which Customers Are Most Likely to Churn?
+-- Churn Rate by Industry
+
+SELECT 
+    industry,
+    COUNT(*) AS total_customers,
+    SUM(churn_numeric) AS churned_customers,
+    ROUND(
+        SUM(churn_numeric) * 100.0 / 
+        NULLIF(COUNT(churn_numeric), 0), 2
+    ) AS churn_rate_percentage
+FROM analytics_table
+GROUP BY industry
+ORDER BY churn_rate_percentage DESC;
+
+
+-- Support Escalation Impact on Churn
+
+SELECT 
+    escalation_count,
+    COUNT(*) AS total_customers,
+    SUM(churn_numeric) AS churned_customers,
+    ROUND(
+        SUM(churn_numeric) * 100.0 /
+        NULLIF(COUNT(churn_numeric), 0), 2
+    ) AS churn_rate_percentage
+FROM analytics_table
+GROUP BY escalation_count
+ORDER BY CAST(escalation_count AS UNSIGNED);
+
+
+-- Final Business Insights
+
+
+-- Top Revenue Industries
+
+SELECT 
+    industry,
+    SUM(CAST(total_arr AS DECIMAL(18,2))) AS total_revenue
+FROM analytics_table
+GROUP BY industry
+ORDER BY total_revenue DESC;
+
+-- Meaning: Which industries generate maximum
+-- Annual Recurring Revenue (ARR).
+
+
+-- Best Performing Subscription Plans
+
+SELECT 
+    plan_type,
+    COUNT(*) AS total_customers,
+    SUM(CAST(total_arr AS DECIMAL(18,2))) AS total_revenue
+FROM analytics_table
+GROUP BY plan_type
+ORDER BY total_revenue DESC;
+
+-- Meaning: Which plan generates the most
+-- customers and revenue.
+
+
+-- Feature Engagement Analysis
+
+SELECT 
+    industry,
+    AVG(CAST(total_feature_usage AS DECIMAL(18,2))) 
+        AS avg_feature_usage
+FROM analytics_table
+GROUP BY industry
+ORDER BY avg_feature_usage DESC;
+
+-- Meaning: Which industries use the product
+-- most actively.
+
+
+-- Customer Satisfaction vs Churn
+
+SELECT 
+    churn_flag,
+    AVG(CAST(avg_satisfaction AS DECIMAL(10,2))) 
+        AS avg_satisfaction
+FROM analytics_table
+GROUP BY churn_flag;
+
+-- Meaning: Whether lower customer satisfaction
+-- is associated with higher churn.
+
+
+-- High Value Customers
+
+SELECT 
+    account_id,
+    industry,
+    CAST(total_arr AS DECIMAL(18,2)) AS annual_revenue
+FROM analytics_table
+ORDER BY annual_revenue DESC
+LIMIT 10;
+
+-- Meaning: Identify top revenue customers.
+
+
+-- Check Permitted CSV Export Directory
+
+SHOW VARIABLES LIKE 'secure_file_priv';
+
+
+-- Export Analytics Table to CSV
+-- Change the path according to secure_file_priv
+
+SELECT *
+FROM analytics_table
+INTO OUTFILE 'C:/ProgramData/MySQL/MySQL Server 8.0/Uploads/analytics_export.csv'
+FIELDS TERMINATED BY ','
+OPTIONALLY ENCLOSED BY '"'
+LINES TERMINATED BY '\r\n';
